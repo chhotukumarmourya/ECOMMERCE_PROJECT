@@ -1,15 +1,21 @@
+from django.db import transaction
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
-from rest_framework.decorators import api_view,permission_classes
-from rest_framework.permissions import IsAuthenticated,AllowAny
-from django.contrib.auth.models import User
-from .serializers import RegisterSerializer,UserSerializer
-from rest_framework import status
-from .models import Product, Category, Cart, CartItem,Order,OrderItem
-from .serializers import ProductSerializer, CategorySerializer, CartSerializer
-from django.db import transaction 
+
 from .inventory import reserve, confirm
+from .models import Product, Category, Cart, CartItem, Order, OrderItem
+from .serializers import (
+    RegisterSerializer,
+    UserSerializer,
+    ProductSerializer,
+    CategorySerializer,
+    CartSerializer,
+)
 
 @api_view(['GET'])
+@authentication_classes([])
+@permission_classes([AllowAny])
 def get_products(request):
     products = Product.objects.all()
     serializer = ProductSerializer(products, many=True, context={'request': request})
@@ -17,6 +23,8 @@ def get_products(request):
 
 
 @api_view(['GET'])
+@authentication_classes([])
+@permission_classes([AllowAny])
 def get_product(request, pk):
     try:
         product = Product.objects.get(id=pk)
@@ -28,11 +36,29 @@ def get_product(request, pk):
 
 
 @api_view(['GET'])
+@authentication_classes([])
+@permission_classes([AllowAny])
 def get_categories(request):
     categories = Category.objects.all()
     serializer = CategorySerializer(categories, many=True)
     return Response(serializer.data)
 
+
+@api_view(['POST'])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def register_view(request):
+    serializer = RegisterSerializer(data=request.data)
+    if serializer.is_valid():
+        user = serializer.save()
+        return Response(
+            {'message': 'User registered', 'user': UserSerializer(user).data},
+            status=201,
+        )
+    return Response(serializer.errors, status=400)
+
+
+# ---------- Cart (login zaroori) ----------
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
@@ -62,14 +88,13 @@ def add_to_cart(request):
     data = CartSerializer(cart, context={'request': request}).data
     return Response({'message': 'Product added to cart', 'cart': data})
 
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def update_cart_quantity(request):
-    item_id = request.data.get('item_id')
-
     try:
         quantity = int(request.data.get('quantity'))
-        item = CartItem.objects.get( id=request.data.get('item_id'), cart__user=request.user)
+        item = CartItem.objects.get(id=request.data.get('item_id'), cart__user=request.user)
     except (TypeError, ValueError):
         return Response({'error': 'item_id aur quantity sahi bhejo'}, status=400)
     except CartItem.DoesNotExist:
@@ -83,6 +108,19 @@ def update_cart_quantity(request):
     item.save()
     return Response({'message': 'Quantity updated', 'quantity': item.quantity})
 
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def remove_from_cart(request):
+    try:
+        CartItem.objects.filter(id=request.data.get('item_id'), cart__user=request.user).delete()
+    except (ValueError, TypeError):
+        return Response({'error': 'item_id sahi bhejo'}, status=400)
+
+    return Response({'message': 'Item removed from cart'})
+
+
+# ---------- Order (login zaroori) ----------
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
@@ -132,26 +170,3 @@ def create_order(request):
         return Response({'error': str(e)}, status=400)
 
     return Response({'message': 'Order Placed Successfully', 'order_id': order.id})
-
-
-@api_view(['POST'])
-@permission_classes([AllowAny])
-def register_view(request):
-    serializer=RegisterSerializer(data=request.data)
-    if serializer.is_valid():
-        user=serializer.save()
-        return Response({'message':'User registered',"user":UserSerializer(user).data},status=201)
-    return Response(serializer.errors,status=400)
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def remove_from_cart(request):
-    item_id = request.data.get('item_id')
-
-    try:
-        CartItem.objects.filter(id=request.data.get('item_id'), cart__user=request.user).delete()
-    except (ValueError, TypeError):
-        return Response({'error': 'item_id sahi bhejo'}, status=400)
-
-    return Response({'message': 'Item removed from cart'})
