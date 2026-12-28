@@ -18,7 +18,7 @@ function Navbar() {
   return (
     <nav className="bg-green-600 shadow-md px-6 py-4 flex justify-between items-center fixed w-full top-0 left-0 z-50">
       <Link to="/" className="text-2xl font-bold text-white">
-        Apna Mart
+        MART
       </Link>
 
       <div className="flex items-center gap-6">
