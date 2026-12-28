@@ -1,0 +1,16 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+.env
+# Django
+staticfiles/
+
+# Node
+node_modules/
+dist/
+
+# Environment
+.DS_Store
+*.swp
+*.swo
